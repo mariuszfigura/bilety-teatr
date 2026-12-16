@@ -1,0 +1,40 @@
+name: Sprawdzanie biletów
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # co 15 minut
+  workflow_dispatch:          # przycisk "Run workflow" do ręcznego uruchomienia
+
+permissions:
+  contents: write             # potrzebne, żeby zapisać plik widziane.json
+
+concurrency:
+  group: sprawdzanie-biletow
+  cancel-in-progress: false
+
+jobs:
+  sprawdz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalacja bibliotek
+        run: pip install requests
+
+      - name: Sprawdzenie stron teatru
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python sprawdz_bilety.py
+
+      - name: Zapisanie stanu
+        run: |
+          git config user.name "bilety-bot"
+          git config user.email "bilety-bot@users.noreply.github.com"
+          git add widziane.json
+          git diff --cached --quiet || (git commit -m "Aktualizacja widzianych terminów" && git push)
